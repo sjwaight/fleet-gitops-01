@@ -41,5 +41,5 @@ spec:
   sourceRef:
     kind: GitRepository
     name: fleet-gitops
-  path: ./aks-store-demo
+  path: ./apps/aks-store-demo
   prune: true

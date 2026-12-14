@@ -6,12 +6,17 @@ Namespace onboarding and `flux-applier` authorization are managed from Git. Afte
 
 ## Repository layout
 
+The repository is split into two views:
+
+- **Platform** (`bootstrap/`, `platform/`): owned by the fleet operator. Namespaces, `flux-applier` RBAC and the placements that distribute them.
+- **Apps** (`apps/`): owned by application teams. Flux sources, Kustomizations and the Fleet placements and overrides for each workload.
+
 | Path | Purpose |
 |---|---|
 | [bootstrap/](./bootstrap) | One-time, hub-only objects: the `GitRepository` and Flux `Kustomization`s that sync this repo, plus RBAC for the platform layer. They live in `flux-system`, so they never reach member clusters. |
 | [platform/tenants/base/](./platform/tenants/base) | Reusable template for an onboarded namespace: `Namespace`, `flux-applier` ServiceAccount + RoleBinding, and the Fleet placements that distribute them. |
 | [platform/tenants/aks-store-demo/](./platform/tenants/aks-store-demo) | Overlay that onboards the `aks-store-demo` namespace. |
-| [aks-store-demo/](./aks-store-demo) | The application: suspended Flux `OCIRepository` and `Kustomization`, plus the Fleet placement and override that distribute and unsuspend them on member clusters. |
+| [apps/aks-store-demo/](./apps/aks-store-demo) | The application: suspended Flux `OCIRepository` and `Kustomization`, plus the Fleet placement and override that distribute and unsuspend them on member clusters. |
 
 ## 1. Enable Flux on the Fleet Manager hub cluster
 
@@ -35,7 +40,7 @@ This creates two Flux `Kustomization`s in `flux-system`:
    - a `flux-applier` ServiceAccount and a RoleBinding to the built-in `admin` ClusterRole (full rights inside the namespace only)
    - a `ClusterResourcePlacement` (`selectionScope: NamespaceOnly`) that distributes the namespace to all member clusters
    - a `ResourcePlacement` that distributes `flux-applier` and its RoleBinding into that namespace on all member clusters
-2. **`app-aks-store-demo`** reconciles [aks-store-demo](./aks-store-demo) and `dependsOn` `platform-tenants`, so the namespace and `flux-applier` exist before the app objects are applied.
+2. **`app-aks-store-demo`** reconciles [apps/aks-store-demo](./apps/aks-store-demo) and `dependsOn` `platform-tenants`, so the namespace and `flux-applier` exist before the app objects are applied.
 
 > The bootstrap Kustomizations run in `flux-system` and impersonate `flux-system/flux-applier`, which [bootstrap/flux-system-rbac.yaml](./bootstrap/flux-system-rbac.yaml) binds to `cluster-admin` on the hub so it can create namespaces, RBAC and placements. Replace it with a narrower ClusterRole if required.
 
@@ -54,17 +59,17 @@ No manual RBAC is needed: Fleet Manager places `flux-applier` and its RoleBindin
 1. Copy `platform/tenants/aks-store-demo` to `platform/tenants/<namespace>`.
 2. In the copied `kustomization.yaml`, replace every `aks-store-demo` with `<namespace>`.
 3. Add `- <namespace>` to [platform/tenants/kustomization.yaml](./platform/tenants/kustomization.yaml).
-4. Add the app folder and a Flux `Kustomization` for it in [bootstrap/fleet-sync.yaml](./bootstrap/fleet-sync.yaml) with `dependsOn: platform-tenants`.
+4. Add the app under `apps/<app-name>` and add a Flux `Kustomization` for it in [bootstrap/fleet-sync.yaml](./bootstrap/fleet-sync.yaml) with `path: ./apps/<app-name>` and `dependsOn: platform-tenants`.
 
 ## What happens on the hub cluster?
 
-When Flux synchronizes the app folder, the manifests in `aks-store-demo` are applied:
+When Flux synchronizes the app folder, the manifests in `apps/aks-store-demo` are applied:
 
-- [app-kustomization.yaml](./aks-store-demo/app-kustomization.yaml) - Kustomization that runs on each member cluster, deploying the contents of the OCIRepository.
-- [app-source.yaml](./aks-store-demo/app-source.yaml) - OCIRepository source that points to the artifact to deploy.
-- [fleet-resource-override.yaml](./aks-store-demo/fleet-resource-override.yaml) - A Fleet Manager resource placement override that removes the `suspend` from the app components when they are distributed to member clusters.
-- [fleet-resource-placement.yaml](./aks-store-demo/fleet-resource-placement.yaml) - A Fleet Manager resource placement that selects the OCIRepository and Kustomization resources and distributes them to all clusters.
-- [hub-kustomization.yaml](./aks-store-demo/hub-kustomization.yaml) - Kustomization that runs on the Fleet Manager hub cluster and is responsible for processing the manifests in the folder.
+- [app-kustomization.yaml](./apps/aks-store-demo/app-kustomization.yaml) - Kustomization that runs on each member cluster, deploying the contents of the OCIRepository.
+- [app-source.yaml](./apps/aks-store-demo/app-source.yaml) - OCIRepository source that points to the artifact to deploy.
+- [fleet-resource-override.yaml](./apps/aks-store-demo/fleet-resource-override.yaml) - A Fleet Manager resource placement override that removes the `suspend` from the app components when they are distributed to member clusters.
+- [fleet-resource-placement.yaml](./apps/aks-store-demo/fleet-resource-placement.yaml) - A Fleet Manager resource placement that selects the OCIRepository and Kustomization resources and distributes them to all clusters.
+- [hub-kustomization.yaml](./apps/aks-store-demo/hub-kustomization.yaml) - Kustomization that runs on the Fleet Manager hub cluster and is responsible for processing the manifests in the folder.
 
 > Note: both app components are bundled with `suspend` set to `true` so that the resources aren't reconciled on the Fleet Manager hub cluster. The hub cluster can't schedule workloads, so there's no impact other than an unnecessary use of scheduler time on the hub.
 
