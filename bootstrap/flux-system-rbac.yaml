@@ -1,0 +1,22 @@
+# One-time, hub-only: lets the hub's platform Kustomizations (which run in
+# flux-system and impersonate flux-system/flux-applier) create tenant
+# namespaces, RBAC and Fleet placements. Narrow this to a custom ClusterRole
+# if cluster-admin is broader than you want on the hub.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-applier
+  namespace: flux-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flux-system-flux-applier
+subjects:
+  - kind: ServiceAccount
+    name: flux-applier
+    namespace: flux-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
