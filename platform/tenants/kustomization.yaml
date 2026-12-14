@@ -1,0 +1,6 @@
+# One entry per onboarded namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - aks-store-demo

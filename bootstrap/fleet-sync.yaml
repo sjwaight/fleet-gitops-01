@@ -1,0 +1,45 @@
+# One-time, hub-only: point the Fleet Manager hub at this repo.
+# These objects live in flux-system (not in a tenant namespace), so they are
+# never picked up by tenant placements and never reach member clusters.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: fleet-gitops
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: https://github.com/sjwaight/fleet-gitops-01
+  ref:
+    branch: main
+---
+# Platform layer: tenant namespaces, flux-applier RBAC and their placements.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-tenants
+  namespace: flux-system
+spec:
+  interval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: fleet-gitops
+  path: ./platform/tenants
+  prune: true
+  wait: true
+---
+# App layer: suspended Flux app objects plus their placement and override.
+# Waits for the tenant namespace and flux-applier to exist first.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-aks-store-demo
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-tenants
+  interval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: fleet-gitops
+  path: ./apps/aks-store-demo
+  prune: true

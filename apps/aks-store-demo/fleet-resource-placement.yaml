@@ -1,12 +1,9 @@
 apiVersion: placement.kubernetes-fleet.io/v1
-kind: ResourceOverride
+kind: ResourcePlacement
 metadata:
-  name: aks-store-demo-flux-enable
+  name: aks-store-demo-flux-placement
   namespace: aks-store-demo
 spec:
-  placement:
-    name: aks-store-demo-flux-placement
-    scope: Namespaced
   resourceSelectors:
     - group: source.toolkit.fluxcd.io
       version: v1
@@ -19,11 +16,4 @@ spec:
       name: aks-store-demo-kustomize
 
   policy:
-    overrideRules:
-      - clusterSelector:
-          clusterSelectorTerms:
-            - labelSelector:
-                matchExpressions: []
-        jsonPatchOverrides:
-          - op: remove
-            path: /spec/suspend
+    placementType: PickAll

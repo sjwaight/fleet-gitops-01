@@ -1,0 +1,44 @@
+# Distribute the tenant namespace (namespace object only) to all member clusters.
+apiVersion: placement.kubernetes-fleet.io/v1
+kind: ClusterResourcePlacement
+metadata:
+  name: tenant
+spec:
+  resourceSelectors:
+    - group: ""
+      kind: Namespace
+      version: v1
+      name: tenant
+      selectionScope: NamespaceOnly
+  policy:
+    placementType: PickAll
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 25%
+---
+# Distribute the flux-applier identity into the same namespace on every member
+# cluster, so member-side Flux can reconcile without a manual RBAC step.
+apiVersion: placement.kubernetes-fleet.io/v1
+kind: ResourcePlacement
+metadata:
+  name: flux-applier
+  namespace: tenant
+spec:
+  resourceSelectors:
+    - group: ""
+      version: v1
+      kind: ServiceAccount
+      name: flux-applier
+    - group: rbac.authorization.k8s.io
+      version: v1
+      kind: RoleBinding
+      name: flux-applier
+  policy:
+    placementType: PickAll
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 25%
